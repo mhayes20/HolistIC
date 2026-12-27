@@ -1,5 +1,8 @@
 
 # HolistIC: Unambiguous prediction of multiple double minute chromosome architectures
+
+Version 0.1.0 (pre-release: not yet considered stable)
+
 ```
 Usage: python holistic.py <in.amplicons.bed> <in.gothic.csv> <float: q-value threshold> <autosomes only Y|N> [int: window size]
 		in.amplicons.bed:      BED file containing coordinates of identified eccDNA segments (amplicons). Column 4 should uniquely identify the contig to which the amplicon belongs.

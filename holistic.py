@@ -11,6 +11,8 @@ import networkx
 from rpy2 import robjects
 from rpy2.robjects.vectors import StrVector
 
+__version__ = "0.1.0"
+
 chrs = ['chr1', 'chr10','chr11', 'chr12', 'chr13', 'chr14', 'chr15', 'chr16', 'chr17', 'chr18', 'chr19', 'chr2', 'chr20', 'chr21', 'chr22', 'chr3', 'chr4', 'chr5', 'chr6', 'chr7', 'chr8', 'chr9', 'chrX', 'chrY']
 
 firstChr = "chr1"
@@ -23,6 +25,7 @@ dmCounter = 1
 DMF_dict = {}
 
 if(len(sys.argv) not in (5, 6)):
+	print("HolistIC version " + __version__)
 	print ("Usage: python holistic.py <in.amplicons.bed> <in.gothic.csv> <float: q-value threshold> <autosomes only Y|N> [int: window size]")
 	print("\t\tin.amplicons.bed:      BED file containing coordinates of identified eccDNA segments (amplicons). \n\t\tColumn 4 should uniquely identify the contig to which the amplicon belongs.")
 	print("\t\tin.gothic.csv:         CSV file containing GOTHiChicup output dumped from R data frame.")
