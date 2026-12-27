@@ -11,6 +11,8 @@ import networkx
 from rpy2 import robjects
 from rpy2.robjects.vectors import StrVector
 
+__version__ = "0.1.0"
+
 chrs = ['chr1', 'chr10','chr11', 'chr12', 'chr13', 'chr14', 'chr15', 'chr16', 'chr17', 'chr18', 'chr19', 'chr2', 'chr20', 'chr21', 'chr22', 'chr3', 'chr4', 'chr5', 'chr6', 'chr7', 'chr8', 'chr9', 'chrX', 'chrY']
 
 firstChr = "chr1"
@@ -22,12 +24,14 @@ pos=nx.spring_layout(g)
 dmCounter = 1
 DMF_dict = {}
 
-if(len(sys.argv) != 5):
-	print ("Usage: python holistic.py <in.amplicons.bed> <in.gothic.csv> <float: q-value threshold> <autosomes only Y|N>")
+if(len(sys.argv) not in (5, 6)):
+	print("HolistIC version " + __version__)
+	print ("Usage: python holistic.py <in.amplicons.bed> <in.gothic.csv> <float: q-value threshold> <autosomes only Y|N> [int: window size]")
 	print("\t\tin.amplicons.bed:      BED file containing coordinates of identified eccDNA segments (amplicons). \n\t\tColumn 4 should uniquely identify the contig to which the amplicon belongs.")
 	print("\t\tin.gothic.csv:         CSV file containing GOTHiChicup output dumped from R data frame.")
 	print("\t\tq-value threshold:     Count interaction as significant if q-value is less than or equal this value. Recommended: 0.05).")
 	print("\t\tautosomes?:            If Y, HolistIC will look for interactions on the whole genome including X and Y chromosomes.") 
+	print("\t\twindow size:           (Optional) Bin size, in base pairs, of the GOTHiC data. Must match the resolution used to run GOTHiChicup. Default: 200000.")
 	sys.exit(0)
 
 
@@ -36,6 +40,16 @@ myfile = sys.argv[1]
 myGothFile = sys.argv[2]
 qthresh = float(sys.argv[3])
 auto = sys.argv[4]
+
+#Bin size (in base pairs) of the GOTHiC data
+window_size = 200000
+if(len(sys.argv) == 6):
+	try:
+		window_size = int(sys.argv[5])
+	except ValueError:
+		window_size = 0
+	if(window_size <= 0):
+		sys.exit("ERROR: invalid window size '" + sys.argv[5] + "'. It must be a positive whole number of base pairs, without commas or units (e.g. 200000 for 200 kb bins).")
 
 #Check if output file exists. Delete if so.
 if path.exists(myfile + ".disambig.bed"):
@@ -50,7 +64,43 @@ dmfinder_data = []
 goth_data = []
 rb = 0
 lb = 0
-window_size = 200000
+
+def checkWindowSize():
+	#Stops the program if window_size does not match the bin size of the GOTHiC data.
+	#Bin start positions are multiples of the bin size, so their greatest common divisor reveals the bin size.
+	unique_starts = robjects.r('function(a, b) { x <- unique(c(a, b)); x[!is.na(x) & x > 0] }')
+	starts = list(unique_starts(goth_data[1], goth_data[3]))
+
+	bin_size = 0
+	for s in starts:
+		while(s):	#Euclid's algorithm (math.gcd is not available in Python 2)
+			bin_size, s = s, bin_size % s
+
+	if(bin_size == 0 or bin_size == window_size):
+		return
+
+	misaligned = [s for s in starts if s % window_size != 0]
+
+	#With only a few distinct bins, the divisor can be a multiple of the true bin size by chance, so don't reject the file
+	if(not misaligned and len(starts) < 20):
+		print("WARNING: could not confirm that the window size (" + str(window_size) + " bp) matches the bin size of " + myGothFile + " because the file has too few distinct bins. Please check that it is the resolution used to run GOTHiChicup.")
+		return
+
+	msg = "ERROR: the window size does not match the GOTHiC input file.\n"
+	msg += "  GOTHiC file:                     " + myGothFile + "\n"
+	msg += "  Window size used:                " + str(window_size) + " bp" + (" (default)" if len(sys.argv) == 5 else "") + "\n"
+	msg += "  Bin size detected from the file: " + str(bin_size) + " bp\n"
+	if(misaligned):
+		msg += "  Problem: bin start positions should all be multiples of the window size, but " + str(len(misaligned)) + " of " + str(len(starts)) + " distinct positions are not (e.g. " + str(misaligned[0]) + ").\n"
+	else:
+		msg += "  Problem: the bins in the file are larger than the window size, so interactions could be missed.\n"
+	msg += "The window size must equal the resolution (in base pairs) used to run GOTHiChicup.\n"
+	if(bin_size >= 1000):
+		msg += "To fix this, set the window size (last argument) to the detected bin size:\n"
+		msg += "  python holistic.py " + " ".join(sys.argv[1:5]) + " " + str(bin_size)
+	else:
+		msg += "The detected bin size is unusually small, so the file may not contain evenly binned data. Check that columns 2 and 4 hold bin start positions."
+	sys.exit(msg)
 
 def importGothic():
 	read_delim = robjects.r('read.delim')
@@ -69,6 +119,7 @@ def importGothic():
 	my_col = match('chrBstart', goth_data.colnames)[0]
 	goth_data[my_col - 1] = as_integer(goth_data[my_col - 1])
 	#Here: convert position columns to integer
+	checkWindowSize()
 	 
 	my_col = match('regArel', goth_data.colnames)[0]
 	goth_data[my_col - 1] = as_numeric(goth_data[my_col - 1])
