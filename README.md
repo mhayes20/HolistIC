@@ -1,7 +1,7 @@
 
 # HolistIC: Unambiguous prediction of multiple double minute chromosome architectures
 
-Version 0.1.0 (pre-release: not yet considered stable)
+Version 0.1.0
 
 ```
 Usage: python holistic.py <in.amplicons.bed> <in.gothic.csv> <float: q-value threshold> <autosomes only Y|N> [int: window size]
